@@ -22,11 +22,32 @@ async function fetchUsage(): Promise<any> {
   return r.json()
 }
 
-// 把 "Nov 19 at 12:02 PM CST" 转成中文 "11月19日 中午12:02"。
+// 把 "Nov 19 at 12:02 PM CST" 转成中文 "2026年11月19日 中午12:02"。
 // 解析不到就原样返回，不报错。
+// 注意：weeklyReset 本身没有年份（"Dec 10 at 12:02 PM CST"），年份从
+// updatedAt（完整的 ISO 时间，带年份）推：重置总在当周内，所以一般
+// 就是 updatedAt 的年份；只有 12 月底跨年（updatedAt 是 12 月、
+// 重置是 1 月）时，年份 +1。
 const MONTHS: Record<string, number> = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 }
 
-function formatReset(s: string): string {
+function resetYear(resetStr: string, updatedAt: string | undefined): number {
+  const now = new Date()
+  let year = now.getFullYear()
+  let updatedMonth = now.getMonth() + 1
+  if (updatedAt) {
+    const d = new Date(updatedAt)
+    if (!isNaN(d.getTime())) {
+      year = d.getFullYear()
+      updatedMonth = d.getMonth() + 1
+    }
+  }
+  const m = resetStr.match(/(\w{3}) \d+ at/)
+  const resetMonth = m ? MONTHS[m[1]] || 0 : 0
+  if (resetMonth && updatedMonth && resetMonth < updatedMonth) year += 1
+  return year
+}
+
+function formatReset(s: string, year: number): string {
   const m = s.match(/(\w{3}) (\d+) at (\d+):(\d+) (AM|PM)/)
   if (!m) return s
   const month = MONTHS[m[1]] || 0
@@ -42,7 +63,7 @@ function formatReset(s: string): string {
     else if (hour < 6) period = "下午"
     else period = "晚上"
   }
-  return month + "月" + day + "日 " + period + hour + ":" + min
+  return year + "年" + month + "月" + day + "日 " + period + hour + ":" + min
 }
 
 function WidgetView({ data }: { data: any }) {
@@ -68,7 +89,7 @@ function WidgetView({ data }: { data: any }) {
       <Text styledText={{ font: "largeTitle", bold: true, foregroundColor: usageColor(pct), content: pct + "%" }} />
       <Text font="caption">本周免费额度已用</Text>
       <Spacer />
-      <Text font="caption">重置：{formatReset(data.weeklyReset)}</Text>
+      <Text font="caption">重置：{formatReset(data.weeklyReset, resetYear(data.weeklyReset, data.updatedAt))}</Text>
       <Text font="caption">额外 token：{data.extraLeft} 剩余（{data.extraUsed}% 已用）</Text>
       <Button intent={RefreshUsageIntent(undefined)}>
         <HStack>
