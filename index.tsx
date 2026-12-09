@@ -12,12 +12,11 @@ async function fetchUsage(): Promise<any> {
   return r.json()
 }
 
-// 把 "Nov 19 at 12:02 PM CST" 转成中文 "2026年11月19日 中午12:02"。
+// 把 "Nov 19 at 12:02 PM CST" 转成中文 "2026年11月19日 中午12:02:00"。
 // 解析不到就原样返回，不报错。
-// 注意：weeklyReset 本身没有年份（"Dec 10 at 12:02 PM CST"），年份从
-// updatedAt（完整的 ISO 时间，带年份）推：重置总在当周内，所以一般
-// 就是 updatedAt 的年份；只有 12 月底跨年（updatedAt 是 12 月、
-// 重置是 1 月）时，年份 +1。
+// 注意：weeklyReset 本身没有年份也没有秒（"Dec 10 at 12:02 PM CST"）：
+// 年份从 updatedAt（完整的 ISO 时间，带年份）推；秒数固定 :00——
+// 重置时刻就是整分，没有更细的秒数。
 const MONTHS: Record<string, number> = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 }
 
 function resetYear(resetStr: string, updatedAt: string | undefined): number {
@@ -53,7 +52,7 @@ function formatReset(s: string, year: number): string {
     else if (hour < 6) period = "下午"
     else period = "晚上"
   }
-  return year + "年" + month + "月" + day + "日 " + period + hour + ":" + min
+  return year + "年" + month + "月" + day + "日 " + period + hour + ":" + min + ":00"
 }
 
 function HomeView({ data }: { data: any }) {
